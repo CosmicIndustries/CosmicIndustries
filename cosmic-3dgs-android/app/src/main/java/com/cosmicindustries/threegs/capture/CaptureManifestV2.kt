@@ -23,6 +23,8 @@ data class FrameExtras(
     val pose: CameraPose?,
     val locked: Boolean,
     val step: String? = null,      // walk-through step id (build 004)
+    val turnDeg: Float? = null,    // heading change since the last kept photo of this pass (build 005)
+    val matchPrev: Float? = null,  // thumbnail match with that photo, -1..1 (build 005)
 )
 
 /** Result of writing one frame, so the screen can warn right away. */
@@ -107,6 +109,8 @@ fun appendCaptureManifestV2(
         frame.put("elevationDeg", it.elevationDeg.toDouble())
         frame.put("headingDeg", it.headingDeg.toDouble())
     }
+    extras.turnDeg?.let { frame.put("turnDeg", it.toDouble()) }
+    extras.matchPrev?.let { frame.put("matchPrev", it.toDouble()) }
     frames.put(frame)
 
     // Vehicle type and the tape-measured scale distance travel with the photos.
@@ -116,7 +120,7 @@ fun appendCaptureManifestV2(
         .put("distanceM", meta.scaleDistanceM)
         .put("note", "tape-measured distance between the two marks shown in the SCALE photos"))
     root.put("schemaVersion", 2)
-        .put("appBuild", "004")
+        .put("appBuild", "005")
         .put("projectId", project.id)
         .put("projectName", project.name)
         .put("captureMode", "multi_view_photogrammetry")

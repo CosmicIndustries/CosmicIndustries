@@ -28,7 +28,8 @@ enum class StepKind { LOCK, ORBIT, PHOTOS, SCALE }
 
 /**
  * One step of a guided walk-through.
- * ORBIT steps are done when [target] heading sectors (of 12) are filled for [pass];
+ * ORBIT steps are done when [target] heading sectors (of 36) are filled for [pass] and the
+ * ring has no gaps left;
  * PHOTOS steps when [target] sharp photos are kept for [pass].
  */
 data class GuideStep(
@@ -45,14 +46,14 @@ object Walkthroughs {
         "Stand back until the whole vehicle fits in the middle of the frame, on its brightest side, then tap Lock settings.",
         StepKind.LOCK, Pass.MID, 1)
     private fun mid(what: String) = GuideStep("mid", "Walk around at chest height",
-        "Start at the nose or front and walk all the way around $what, about two steps back, with timed capture on. Keep it all in frame.",
-        StepKind.ORBIT, Pass.MID, 12)
+        "Start at the nose or front and walk all the way around $what, about two steps back, with timed capture on. Keep it all in frame. Walk slowly: a photo every 5 to 10 degrees. If the screen says slow down, wait for the next photo.",
+        StepKind.ORBIT, Pass.MID, 34)
     private fun low(what: String) = GuideStep("low", "Walk around low",
-        "Crouch so the camera is at wheel height and walk around $what again.",
-        StepKind.ORBIT, Pass.LOW, 12)
+        "Crouch so the camera is at wheel height and walk around $what again. Start where the last walk-around started, so the two link up.",
+        StepKind.ORBIT, Pass.LOW, 34)
     private fun high(what: String) = GuideStep("high", "Walk around high",
-        "Hold the phone overhead (or use a step stool) and walk around $what, tilting down at the top surfaces.",
-        StepKind.ORBIT, Pass.HIGH, 12)
+        "Hold the phone overhead (or use a step stool) and walk around $what, tilting down at the top surfaces. Start where the first walk-around started.",
+        StepKind.ORBIT, Pass.HIGH, 34)
     private fun under(what: String, n: Int) = GuideStep("under", "Underside",
         "Crouch low and aim up at $what. Cover as much of the underside as you can reach safely.",
         StepKind.ORBIT, Pass.UNDER, n)
@@ -72,13 +73,13 @@ object Walkthroughs {
     fun forVehicle(v: Vehicle): List<GuideStep> = when (v) {
         Vehicle.AIRPLANE -> listOf(
             lock, mid("the aircraft, wingtips and tail included"), low("the aircraft"),
-            high("the aircraft"), under("the wings, belly and gear bays", 8),
+            high("the aircraft"), under("the wings, belly and gear bays", 24),
             details("props and spinners, gear legs and wheels, antennas, lights, control-surface gaps", 30),
             cabin("Open the door. Sweep the panel left to right from the pilot seat, then the seats, floor and rear cabin.", 40),
             eyepoint, scale)
         Vehicle.HELICOPTER -> listOf(
             lock, mid("the helicopter, rotor tips and tail rotor included"), low("the helicopter"),
-            high("the helicopter, looking down on the rotor head"), under("the belly and skids", 6),
+            high("the helicopter, looking down on the rotor head"), under("the belly and skids", 18),
             details("rotor head, tail rotor, skids, antennas, lights", 30),
             cabin("Sweep the panel from the pilot seat, then the seats and floor.", 30),
             eyepoint, scale)
@@ -105,7 +106,8 @@ object Walkthroughs {
     fun progress(step: GuideStep, tracker: CoverageTracker, locked: Boolean, scaleEntered: Boolean): Float =
         when (step.kind) {
             StepKind.LOCK -> if (locked) 1f else 0f
-            StepKind.ORBIT -> (tracker.count(step.pass).toFloat() / step.target).coerceAtMost(1f)
+            StepKind.ORBIT -> (tracker.count(step.pass).toFloat() / step.target).coerceAtMost(
+                if (step.pass != Pass.UNDER && tracker.gapCount(step.pass) > 0) 0.99f else 1f)
             StepKind.PHOTOS -> (photosFor(step, tracker).toFloat() / step.target).coerceAtMost(1f)
             StepKind.SCALE -> ((tracker.photoCount(Pass.SCALE).coerceAtMost(step.target) +
                 (if (scaleEntered) step.target else 0)).toFloat() / (2 * step.target))
@@ -150,7 +152,8 @@ fun GuidePanel(
             Text(
                 when (step.kind) {
                     StepKind.LOCK -> if (locked) "Locked." else "Not locked yet."
-                    StepKind.ORBIT -> "${tracker.count(step.pass)} of ${step.target} directions covered"
+                    StepKind.ORBIT -> "${tracker.count(step.pass)} of ${step.target} directions covered" +
+                        tracker.gapCount(step.pass).let { if (it > 0) ", $it red gap${if (it > 1) "s" else ""} to fill" else "" }
                     StepKind.PHOTOS -> "${(stepProgress * step.target).toInt()} of ${step.target} photos"
                     StepKind.SCALE -> "${tracker.photoCount(Pass.SCALE)} of ${step.target} photos" +
                         if (scaleEntered) ", distance entered" else ", distance not entered"

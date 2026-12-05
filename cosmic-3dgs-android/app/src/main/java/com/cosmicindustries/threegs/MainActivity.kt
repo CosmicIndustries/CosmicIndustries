@@ -58,6 +58,8 @@ import com.cosmicindustries.threegs.data.ProjectDao
 import com.cosmicindustries.threegs.capture.BlurJudge
 import com.cosmicindustries.threegs.capture.CameraLocks
 import com.cosmicindustries.threegs.capture.CoveragePanel
+import com.cosmicindustries.threegs.capture.OverlapCheck
+import com.cosmicindustries.threegs.capture.TurnWarning
 import com.cosmicindustries.threegs.capture.GuidePanel
 import com.cosmicindustries.threegs.capture.StepKind
 import com.cosmicindustries.threegs.capture.Vehicle
@@ -123,7 +125,7 @@ private fun ProjectHome(
        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("COSMIC AIRCRAFT CAPTURE", style = MaterialTheme.typography.headlineMedium)
         Text("Offline photogrammetry dataset capture", style = MaterialTheme.typography.titleMedium)
-        Text("Build 0.4.2 · Guided scans for aircraft and other vehicles", style = MaterialTheme.typography.labelLarge)
+        Text("Build 0.4.3 · Guided scans for aircraft and other vehicles", style = MaterialTheme.typography.labelLarge)
 
         OutlinedTextField(
             value = projectName,
@@ -158,7 +160,7 @@ private fun ProjectHome(
                                 .put("name", name)
                                 .put("createdAtEpochMs", createdAt)
                                 .put("application", "Cosmic Aircraft Capture")
-                                .put("applicationVersion", "0.4.2")
+                                .put("applicationVersion", "0.4.3")
                                 .put("vehicleType", vehicle.name)
                                 .put("status", "project-created")
                             File(directory, "project.json").writeText(manifest.toString(2))
@@ -269,6 +271,7 @@ private fun CaptureScreen(project: ProjectEntity, onBack: () -> Unit) {
 
     val tracker = remember(project.id) { CoverageTracker(context) }
     val judge = remember(project.id) { BlurJudge() }
+    val overlap = remember(project.id) { OverlapCheck() }
     DisposableEffect(tracker) {
         tracker.restoreFrom(File(imagesDirectory, MANIFEST_NAME))
         tracker.start()
@@ -329,6 +332,7 @@ private fun CaptureScreen(project: ProjectEntity, onBack: () -> Unit) {
             val outcome = captureOneFrame(
                 cameraController, mainExecutor, project, imagesDirectory, next, pass, locked, tracker, judge,
                 step = if (pass == step.pass) step.id else null,
+                overlap = overlap,
             )
             frameCount = countFrames(imagesDirectory)
             status = outcome.message
@@ -391,6 +395,9 @@ private fun CaptureScreen(project: ProjectEntity, onBack: () -> Unit) {
                 "Photos: " + frameCount + " · " + (if (locked) "Locked" else "Not locked"),
                 style = MaterialTheme.typography.labelLarge
             )
+            if (steps[stepIndex].kind == StepKind.ORBIT) {
+                TurnWarning(tracker = tracker, pass = pass, timedRunning = timedRunning)
+            }
             Text(status, style = MaterialTheme.typography.bodySmall)
 
             Button(
